@@ -3,6 +3,7 @@
 const path = require("node:path");
 const bcrypt = require("bcryptjs");
 const express = require("express");
+const jwt = require("jsonwebtoken");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_SALT_ROUNDS = 12;
@@ -12,6 +13,7 @@ function createApp({
   hashPassword = (password) => bcrypt.hash(password, PASSWORD_SALT_ROUNDS),
   verifyPassword = (password, passwordHash) =>
     bcrypt.compare(password, passwordHash),
+  jwtSecret = process.env.JWT_SECRET || "dev-secret-change-in-production",
 } = {}) {
   if (!pool || typeof pool.execute !== "function") {
     throw new TypeError("A MySQL promise pool is required.");
@@ -114,8 +116,15 @@ function createApp({
         return response.status(401).json({ message: "User not authorized" });
       }
 
+      const token = jwt.sign(
+        { userId: user.id, email: user.email },
+        jwtSecret,
+        { expiresIn: "7d" },
+      );
+
       return response.status(200).json({
         message: "User login successful",
+        token,
         user: { id: user.id, name: user.name, email: user.email },
       });
     } catch (error) {
@@ -123,10 +132,33 @@ function createApp({
     }
   });
 
-  app.get("/api/expenses", async (request, response, next) => {
+  function authenticate(request, response, next) {
+    const authHeader = request.get("authorization") || "";
+    const token = authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7).trim()
+      : authHeader.trim();
+
+    if (!token) {
+      return response.status(401).json({ message: "Authentication required." });
+    }
+
+    try {
+      const decoded = jwt.verify(token, jwtSecret);
+      if (!decoded || !decoded.userId) {
+        return response.status(401).json({ message: "Invalid token." });
+      }
+      request.user = { id: decoded.userId, email: decoded.email };
+      return next();
+    } catch {
+      return response.status(401).json({ message: "Invalid or expired token." });
+    }
+  }
+
+  app.get("/api/expenses", authenticate, async (request, response, next) => {
     try {
       const [expenses] = await pool.execute(
-        "SELECT id, amount, description, category, created_at FROM expenses ORDER BY id DESC",
+        "SELECT id, amount, description, category, created_at FROM expenses WHERE user_id = ? ORDER BY id DESC",
+        [request.user.id],
       );
 
       return response.status(200).json({ expenses });
@@ -135,7 +167,7 @@ function createApp({
     }
   });
 
-  app.post("/api/expenses", async (request, response, next) => {
+  app.post("/api/expenses", authenticate, async (request, response, next) => {
     const body = request.body ?? {};
     const amount = Number(body.amount);
     const description =
@@ -163,14 +195,15 @@ function createApp({
 
     try {
       const [result] = await pool.execute(
-        "INSERT INTO expenses (amount, description, category) VALUES (?, ?, ?)",
-        [amount, description, category],
+        "INSERT INTO expenses (user_id, amount, description, category) VALUES (?, ?, ?, ?)",
+        [request.user.id, amount, description, category],
       );
 
       return response.status(201).json({
         message: "Expense added successfully.",
         expense: {
           id: result.insertId,
+          userId: request.user.id,
           amount,
           description,
           category,
@@ -181,7 +214,7 @@ function createApp({
     }
   });
 
-  app.delete("/api/expenses/:id", async (request, response, next) => {
+  app.delete("/api/expenses/:id", authenticate, async (request, response, next) => {
     const expenseId = Number(request.params.id);
 
     if (!Number.isInteger(expenseId) || expenseId <= 0) {
@@ -190,8 +223,8 @@ function createApp({
 
     try {
       const [result] = await pool.execute(
-        "DELETE FROM expenses WHERE id = ?",
-        [expenseId],
+        "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+        [expenseId, request.user.id],
       );
 
       if (result.affectedRows === 0) {

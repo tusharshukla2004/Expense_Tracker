@@ -1,8 +1,9 @@
 "use strict";
 
+const token = localStorage.getItem("daymarkToken");
 const storedUserRaw = localStorage.getItem("daymarkUser");
 
-if (!storedUserRaw) {
+if (!token) {
   window.location.href = "./login.html";
 }
 
@@ -73,8 +74,17 @@ function renderExpenses(expenses) {
 
 async function fetchExpenses() {
   try {
-    const response = await fetch("/api/expenses");
+    const response = await fetch("/api/expenses", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     const result = await response.json();
+
+    if (response.status === 401) {
+      localStorage.removeItem("daymarkToken");
+      localStorage.removeItem("daymarkUser");
+      window.location.href = "./login.html";
+      return;
+    }
 
     if (!response.ok) {
       setStatus(result.message || "Unable to load expenses.", "error");
@@ -93,6 +103,7 @@ async function handleDeleteExpense(id) {
   try {
     const response = await fetch(`/api/expenses/${id}`, {
       method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
     });
     const result = await response.json();
 
@@ -109,6 +120,7 @@ async function handleDeleteExpense(id) {
 }
 
 logoutButton.addEventListener("click", () => {
+  localStorage.removeItem("daymarkToken");
   localStorage.removeItem("daymarkUser");
   window.location.href = "./login.html";
 });
@@ -144,7 +156,10 @@ expenseForm.addEventListener("submit", async (event) => {
   try {
     const response = await fetch("/api/expenses", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({ amount, description, category }),
     });
     const result = await response.json();

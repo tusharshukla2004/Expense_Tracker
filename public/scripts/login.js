@@ -104,6 +104,7 @@ loginForm.addEventListener("submit", async (event) => {
       return;
     }
 
+    localStorage.setItem("daymarkToken", result.token || "");
     localStorage.setItem("daymarkUser", JSON.stringify(result.user || {}));
     setFormStatus(result.message || "Logged in successfully.", "success");
     window.location.href = "./expenses.html";
