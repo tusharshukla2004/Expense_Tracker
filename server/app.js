@@ -27,6 +27,25 @@ function createApp({
   app.use(express.json({ limit: "10kb" }));
   app.use(express.static(path.join(__dirname, "..", "public")));
 
+  async function withTransaction(work) {
+    if (typeof pool.getConnection !== "function") {
+      return work(pool);
+    }
+
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const result = await work(connection);
+      await connection.commit();
+      return result;
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
   app.post("/api/auth/signup", async (request, response, next) => {
     const body = request.body ?? {};
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -198,24 +217,28 @@ function createApp({
     }
 
     try {
-      const [result] = await pool.execute(
-        "INSERT INTO expenses (user_id, amount, description, category) VALUES (?, ?, ?, ?)",
-        [request.user.id, amount, description, category],
-      );
-      await pool.execute(
-        "UPDATE users SET total_expenses = total_expenses + ? WHERE id = ?",
-        [amount, request.user.id],
-      );
+      const expense = await withTransaction(async (db) => {
+        const [result] = await db.execute(
+          "INSERT INTO expenses (user_id, amount, description, category) VALUES (?, ?, ?, ?)",
+          [request.user.id, amount, description, category],
+        );
+        await db.execute(
+          "UPDATE users SET total_expenses = total_expenses + ? WHERE id = ?",
+          [amount, request.user.id],
+        );
 
-      return response.status(201).json({
-        message: "Expense added successfully.",
-        expense: {
+        return {
           id: result.insertId,
           userId: request.user.id,
           amount,
           description,
           category,
-        },
+        };
+      });
+
+      return response.status(201).json({
+        message: "Expense added successfully.",
+        expense,
       });
     } catch (error) {
       return next(error);
@@ -230,23 +253,30 @@ function createApp({
     }
 
     try {
-      const [existing] = await pool.execute(
-        "SELECT amount FROM expenses WHERE id = ? AND user_id = ? LIMIT 1",
-        [expenseId, request.user.id],
-      );
+      const deleted = await withTransaction(async (db) => {
+        const [existing] = await db.execute(
+          "SELECT amount FROM expenses WHERE id = ? AND user_id = ? LIMIT 1",
+          [expenseId, request.user.id],
+        );
 
-      if (existing.length === 0) {
+        if (existing.length === 0) {
+          return false;
+        }
+
+        await db.execute(
+          "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+          [expenseId, request.user.id],
+        );
+        await db.execute(
+          "UPDATE users SET total_expenses = GREATEST(0, total_expenses - ?) WHERE id = ?",
+          [Number(existing[0].amount), request.user.id],
+        );
+        return true;
+      });
+
+      if (!deleted) {
         return response.status(404).json({ message: "Expense not found." });
       }
-
-      await pool.execute(
-        "DELETE FROM expenses WHERE id = ? AND user_id = ?",
-        [expenseId, request.user.id],
-      );
-      await pool.execute(
-        "UPDATE users SET total_expenses = GREATEST(0, total_expenses - ?) WHERE id = ?",
-        [Number(existing[0].amount), request.user.id],
-      );
 
       return response
         .status(200)
@@ -338,13 +368,15 @@ function createApp({
         );
 
         if (isSuccessful) {
-          await pool.execute(
-            "UPDATE orders SET status = 'SUCCESSFUL' WHERE order_id = ? AND user_id = ?",
-            [orderId, request.user.id],
-          );
-          await pool.execute("UPDATE users SET is_premium = TRUE WHERE id = ?", [
-            request.user.id,
-          ]);
+          await withTransaction(async (db) => {
+            await db.execute(
+              "UPDATE orders SET status = 'SUCCESSFUL' WHERE order_id = ? AND user_id = ?",
+              [orderId, request.user.id],
+            );
+            await db.execute("UPDATE users SET is_premium = TRUE WHERE id = ?", [
+              request.user.id,
+            ]);
+          });
 
           return response.status(200).json({
             message: "Transaction successful",

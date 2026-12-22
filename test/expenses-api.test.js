@@ -149,3 +149,55 @@ test("deletes an expense only when owned by the authenticated user", async () =>
     assert.equal(body.message, "Expense deleted successfully.");
   });
 });
+
+test("uses a database transaction and rolls back on failure", async () => {
+  const events = [];
+  const app = createApp({
+    pool: {
+      async getConnection() {
+        return {
+          async beginTransaction() {
+            events.push("begin");
+          },
+          async execute(sql) {
+            if (/INSERT INTO expenses/i.test(sql)) {
+              return [{ insertId: 99 }];
+            }
+            throw new Error("Simulated DB failure");
+          },
+          async rollback() {
+            events.push("rollback");
+          },
+          async commit() {
+            events.push("commit");
+          },
+          release() {
+            events.push("release");
+          },
+        };
+      },
+      async execute() {
+        throw new Error("Should use connection inside transaction");
+      },
+    },
+    jwtSecret: TEST_SECRET,
+  });
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/expenses`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${TEST_TOKEN}`,
+      },
+      body: JSON.stringify({
+        amount: 100,
+        description: "Coffee",
+        category: "Food",
+      }),
+    });
+
+    assert.equal(response.status, 500);
+    assert.deepEqual(events, ["begin", "rollback", "release"]);
+  });
+});
