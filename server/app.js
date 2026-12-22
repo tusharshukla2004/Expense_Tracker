@@ -37,7 +37,7 @@ function createApp({
   app.disable("x-powered-by");
   app.use(express.json({ limit: "10kb" }));
   app.use(express.urlencoded({ extended: false }));
-  app.use(express.static(path.join(__dirname, "..", "public")));
+  app.use(express.static(path.join(__dirname, "..", "frontend")));
 
   const authenticate = createAuthMiddleware(jwtSecret);
   const withTransaction = createTransactionHelper(pool);
