@@ -10,6 +10,8 @@ const PASSWORD_SALT_ROUNDS = 12;
 function createApp({
   pool,
   hashPassword = (password) => bcrypt.hash(password, PASSWORD_SALT_ROUNDS),
+  verifyPassword = (password, passwordHash) =>
+    bcrypt.compare(password, passwordHash),
 } = {}) {
   if (!pool || typeof pool.execute !== "function") {
     throw new TypeError("A MySQL promise pool is required.");
@@ -73,6 +75,50 @@ function createApp({
         return response.status(409).json({ message: "User already exists." });
       }
 
+      return next(error);
+    }
+  });
+
+  app.post("/api/auth/login", async (request, response, next) => {
+    const body = request.body ?? {};
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+
+    if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+      return response
+        .status(400)
+        .json({ message: "Enter a valid email address." });
+    }
+
+    if (!password) {
+      return response
+        .status(400)
+        .json({ message: "Password is required." });
+    }
+
+    try {
+      const [users] = await pool.execute(
+        "SELECT id, name, email, password_hash FROM users WHERE email = ? LIMIT 1",
+        [email],
+      );
+
+      if (users.length === 0) {
+        return response.status(404).json({ message: "User not found" });
+      }
+
+      const user = users[0];
+      const isPasswordMatch = await verifyPassword(password, user.password_hash);
+
+      if (!isPasswordMatch) {
+        return response.status(401).json({ message: "User not authorized" });
+      }
+
+      return response.status(200).json({
+        message: "User login successful",
+        user: { id: user.id, name: user.name, email: user.email },
+      });
+    } catch (error) {
       return next(error);
     }
   });
