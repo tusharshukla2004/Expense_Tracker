@@ -9,6 +9,7 @@ if (!token) {
 
 const storedUser = storedUserRaw ? JSON.parse(storedUserRaw) : null;
 const userGreeting = document.querySelector("#user-greeting");
+const buyPremiumButton = document.querySelector("#buy-premium-button");
 const logoutButton = document.querySelector("#logout-button");
 const expenseForm = document.querySelector("#expense-form");
 const amountInput = document.querySelector("#amount");
@@ -123,6 +124,58 @@ logoutButton.addEventListener("click", () => {
   localStorage.removeItem("daymarkToken");
   localStorage.removeItem("daymarkUser");
   window.location.href = "./login.html";
+});
+
+buyPremiumButton.addEventListener("click", async () => {
+  setStatus("");
+  buyPremiumButton.disabled = true;
+
+  try {
+    const orderResponse = await fetch("/api/purchase/premiummembership", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const orderData = await orderResponse.json();
+
+    if (!orderResponse.ok || !orderData.paymentSessionId) {
+      alert("TRANSACTION FAILED.");
+      return;
+    }
+
+    if (typeof Cashfree !== "function") {
+      alert("Cashfree SDK failed to load.");
+      return;
+    }
+
+    const cashfree = Cashfree({ mode: "sandbox" });
+    await cashfree.checkout({
+      paymentSessionId: orderData.paymentSessionId,
+      redirectTarget: "_modal",
+    });
+
+    const statusResponse = await fetch("/api/purchase/updatetransactionstatus", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ orderId: orderData.orderId }),
+    });
+    const statusData = await statusResponse.json();
+
+    if (statusResponse.ok && statusData.isPremium) {
+      alert("Transaction successful");
+      setStatus("You are now a Premium member.", "success");
+    } else {
+      alert("TRANSACTION FAILED.");
+      setStatus("TRANSACTION FAILED.", "error");
+    }
+  } catch {
+    alert("TRANSACTION FAILED.");
+    setStatus("TRANSACTION FAILED.", "error");
+  } finally {
+    buyPremiumButton.disabled = false;
+  }
 });
 
 expenseForm.addEventListener("submit", async (event) => {

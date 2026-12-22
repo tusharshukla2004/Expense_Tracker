@@ -9,6 +9,7 @@
     />
     <title>Daily Expenses | Daymark</title>
     <link rel="stylesheet" href="./styles/expenses.css" />
+    <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
     <script src="./scripts/expenses.js" defer></script>
   </head>
   <body>
@@ -31,6 +32,9 @@
 
         <div class="topbar-actions">
           <span class="user-greeting" id="user-greeting"></span>
+          <button class="premium-button" id="buy-premium-button" type="button">
+            Buy Premium Membership
+          </button>
           <button class="logout-button" id="logout-button" type="button">
             Log out
           </button>

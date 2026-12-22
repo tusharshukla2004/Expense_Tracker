@@ -2,6 +2,7 @@
 
 const path = require("node:path");
 const bcrypt = require("bcryptjs");
+const { Cashfree, CFEnvironment } = require("cashfree-pg");
 const express = require("express");
 const jwt = require("jsonwebtoken");
 
@@ -14,6 +15,7 @@ function createApp({
   verifyPassword = (password, passwordHash) =>
     bcrypt.compare(password, passwordHash),
   jwtSecret = process.env.JWT_SECRET || "dev-secret-change-in-production",
+  cashfreeClient = null,
 } = {}) {
   if (!pool || typeof pool.execute !== "function") {
     throw new TypeError("A MySQL promise pool is required.");
@@ -238,6 +240,117 @@ function createApp({
       return next(error);
     }
   });
+
+  function getCashfree() {
+    if (cashfreeClient) {
+      return cashfreeClient;
+    }
+
+    const env =
+      process.env.CASHFREE_ENV === "PRODUCTION"
+        ? CFEnvironment.PRODUCTION
+        : CFEnvironment.SANDBOX;
+
+    return new Cashfree(
+      env,
+      process.env.CASHFREE_APP_ID || "",
+      process.env.CASHFREE_SECRET_KEY || "",
+    );
+  }
+
+  app.post(
+    "/api/purchase/premiummembership",
+    authenticate,
+    async (request, response, next) => {
+      try {
+        const orderId = `order_${request.user.id}_${Date.now()}`;
+        const cashfree = getCashfree();
+        const orderResponse = await cashfree.PGCreateOrder({
+          order_id: orderId,
+          order_amount: 499,
+          order_currency: "INR",
+          customer_details: {
+            customer_id: String(request.user.id),
+            customer_email: request.user.email || "user@example.com",
+            customer_phone: "9999999999",
+          },
+        });
+
+        const paymentSessionId = orderResponse?.data?.payment_session_id;
+
+        if (!paymentSessionId) {
+          return response
+            .status(502)
+            .json({ message: "Unable to create payment order." });
+        }
+
+        await pool.execute(
+          "INSERT INTO orders (user_id, order_id, payment_session_id, status) VALUES (?, ?, ?, 'PENDING')",
+          [request.user.id, orderId, paymentSessionId],
+        );
+
+        return response.status(201).json({
+          orderId,
+          paymentSessionId,
+        });
+      } catch (error) {
+        return next(error);
+      }
+    },
+  );
+
+  app.post(
+    "/api/purchase/updatetransactionstatus",
+    authenticate,
+    async (request, response, next) => {
+      const orderId =
+        typeof request.body?.orderId === "string"
+          ? request.body.orderId.trim()
+          : "";
+
+      if (!orderId) {
+        return response.status(400).json({ message: "Order ID is required." });
+      }
+
+      try {
+        const cashfree = getCashfree();
+        const paymentsResponse = await cashfree.PGOrderFetchPayments(orderId);
+        const payments = Array.isArray(paymentsResponse?.data)
+          ? paymentsResponse.data
+          : [];
+        const isSuccessful = payments.some(
+          (payment) => payment.payment_status === "SUCCESS",
+        );
+
+        if (isSuccessful) {
+          await pool.execute(
+            "UPDATE orders SET status = 'SUCCESSFUL' WHERE order_id = ? AND user_id = ?",
+            [orderId, request.user.id],
+          );
+          await pool.execute("UPDATE users SET is_premium = TRUE WHERE id = ?", [
+            request.user.id,
+          ]);
+
+          return response.status(200).json({
+            message: "Transaction successful",
+            isPremium: true,
+          });
+        }
+
+        await pool.execute(
+          "UPDATE orders SET status = 'FAILED' WHERE order_id = ? AND user_id = ?",
+          [orderId, request.user.id],
+        );
+
+        return response.status(400).json({
+          message: "TRANSACTION FAILED.",
+          isPremium: false,
+        });
+      } catch (error) {
+        return next(error);
+      }
+    },
+  );
 
   app.use((error, request, response, next) => {
     if (response.headersSent) {
