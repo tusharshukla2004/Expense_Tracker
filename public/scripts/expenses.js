@@ -19,6 +19,7 @@ const reportPeriodSelect = document.querySelector("#report-period");
 const downloadReportButton = document.querySelector("#download-report-button");
 const reportList = document.querySelector("#report-list");
 const paginationControls = document.querySelector("#pagination-controls");
+const rowsPerPageSelect = document.querySelector("#rows-per-page");
 const prevPageButton = document.querySelector("#prev-page-button");
 const nextPageButton = document.querySelector("#next-page-button");
 const lastPageButton = document.querySelector("#last-page-button");
@@ -27,6 +28,8 @@ const pageInfo = document.querySelector("#page-info");
 let cachedExpenses = [];
 let currentPage = 1;
 let lastPage = 1;
+let rowsPerPage = Number(localStorage.getItem("daymarkRowsPerPage")) || 10;
+rowsPerPageSelect.value = String(rowsPerPage);
 const expenseForm = document.querySelector("#expense-form");
 const amountInput = document.querySelector("#amount");
 const descriptionInput = document.querySelector("#description");
@@ -104,7 +107,7 @@ function renderExpenses(expenses) {
 
 async function fetchExpenses(page = currentPage) {
   try {
-    const response = await fetch(`/api/expenses?page=${page}&limit=10`, {
+    const response = await fetch(`/api/expenses?page=${page}&limit=${rowsPerPage}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const result = await response.json();
@@ -126,6 +129,10 @@ async function fetchExpenses(page = currentPage) {
     if (pagination) {
       currentPage = pagination.currentPage;
       lastPage = pagination.lastPage;
+      if (currentPage > lastPage && lastPage >= 1) {
+        await fetchExpenses(lastPage);
+        return;
+      }
       paginationControls.hidden = pagination.totalItems === 0;
       pageInfo.textContent = `Page ${currentPage} of ${lastPage}`;
       prevPageButton.disabled = !pagination.hasPreviousPage;
@@ -265,6 +272,12 @@ downloadReportButton.addEventListener("click", () => {
   link.download = `expenses-${period}-report.csv`;
   link.click();
   URL.revokeObjectURL(url);
+});
+
+rowsPerPageSelect.addEventListener("change", () => {
+  rowsPerPage = Number(rowsPerPageSelect.value) || 10;
+  localStorage.setItem("daymarkRowsPerPage", String(rowsPerPage));
+  fetchExpenses(1);
 });
 
 prevPageButton.addEventListener("click", () => {
@@ -550,6 +563,12 @@ downloadReportButton.addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+rowsPerPageSelect.addEventListener("change", () => {
+  rowsPerPage = Number(rowsPerPageSelect.value) || 10;
+  localStorage.setItem("daymarkRowsPerPage", String(rowsPerPage));
+  fetchExpenses(1);
+});
+
 prevPageButton.addEventListener("click", () => {
   if (currentPage > 1) {
     fetchExpenses(currentPage - 1);
@@ -686,6 +705,12 @@ downloadReportButton.addEventListener("click", () => {
   link.download = `expenses-${period}-report.csv`;
   link.click();
   URL.revokeObjectURL(url);
+});
+
+rowsPerPageSelect.addEventListener("change", () => {
+  rowsPerPage = Number(rowsPerPageSelect.value) || 10;
+  localStorage.setItem("daymarkRowsPerPage", String(rowsPerPage));
+  fetchExpenses(1);
 });
 
 prevPageButton.addEventListener("click", () => {
