@@ -19,6 +19,7 @@ const expenseForm = document.querySelector("#expense-form");
 const amountInput = document.querySelector("#amount");
 const descriptionInput = document.querySelector("#description");
 const categorySelect = document.querySelector("#category");
+const suggestCategoryButton = document.querySelector("#suggest-category-button");
 const expenseStatus = document.querySelector("#expense-status");
 const expenseList = document.querySelector("#expense-list");
 const emptyState = document.querySelector("#empty-state");
@@ -129,7 +130,45 @@ async function handleDeleteExpense(id) {
     }
 
     setStatus(result.message || "Expense deleted.", "success");
-    await fetchExpenses();
+    await async function suggestExpenseCategory() {
+  const description = descriptionInput.value.trim();
+  if (!description) {
+    setStatus("Enter a description first for AI category suggestion.", "error");
+    return;
+  }
+
+  suggestCategoryButton.disabled = true;
+  try {
+    const response = await fetch("/api/expenses/suggest-category", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ description }),
+    });
+    const result = await response.json();
+
+    if (response.ok && result.category) {
+      categorySelect.value = result.category;
+      setStatus(`AI suggested category: ${result.category}`, "success");
+    }
+  } catch {
+    setStatus("Unable to suggest category right now.", "error");
+  } finally {
+    suggestCategoryButton.disabled = false;
+  }
+}
+
+suggestCategoryButton.addEventListener("click", suggestExpenseCategory);
+
+descriptionInput.addEventListener("blur", () => {
+  if (descriptionInput.value.trim() && !categorySelect.value) {
+    suggestExpenseCategory();
+  }
+});
+
+fetchExpenses();
   } catch {
     setStatus("Unable to connect right now.", "error");
   }
@@ -282,11 +321,87 @@ expenseForm.addEventListener("submit", async (event) => {
 
     expenseForm.reset();
     setStatus(result.message || "Expense added.", "success");
-    await fetchExpenses();
+    await async function suggestExpenseCategory() {
+  const description = descriptionInput.value.trim();
+  if (!description) {
+    setStatus("Enter a description first for AI category suggestion.", "error");
+    return;
+  }
+
+  suggestCategoryButton.disabled = true;
+  try {
+    const response = await fetch("/api/expenses/suggest-category", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ description }),
+    });
+    const result = await response.json();
+
+    if (response.ok && result.category) {
+      categorySelect.value = result.category;
+      setStatus(`AI suggested category: ${result.category}`, "success");
+    }
+  } catch {
+    setStatus("Unable to suggest category right now.", "error");
+  } finally {
+    suggestCategoryButton.disabled = false;
+  }
+}
+
+suggestCategoryButton.addEventListener("click", suggestExpenseCategory);
+
+descriptionInput.addEventListener("blur", () => {
+  if (descriptionInput.value.trim() && !categorySelect.value) {
+    suggestExpenseCategory();
+  }
+});
+
+fetchExpenses();
   } catch {
     setStatus("Unable to connect right now.", "error");
   } finally {
     submitButton.disabled = false;
+  }
+});
+
+async function suggestExpenseCategory() {
+  const description = descriptionInput.value.trim();
+  if (!description) {
+    setStatus("Enter a description first for AI category suggestion.", "error");
+    return;
+  }
+
+  suggestCategoryButton.disabled = true;
+  try {
+    const response = await fetch("/api/expenses/suggest-category", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ description }),
+    });
+    const result = await response.json();
+
+    if (response.ok && result.category) {
+      categorySelect.value = result.category;
+      setStatus(`AI suggested category: ${result.category}`, "success");
+    }
+  } catch {
+    setStatus("Unable to suggest category right now.", "error");
+  } finally {
+    suggestCategoryButton.disabled = false;
+  }
+}
+
+suggestCategoryButton.addEventListener("click", suggestExpenseCategory);
+
+descriptionInput.addEventListener("blur", () => {
+  if (descriptionInput.value.trim() && !categorySelect.value) {
+    suggestExpenseCategory();
   }
 });
 

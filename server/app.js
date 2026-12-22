@@ -16,6 +16,7 @@ function createApp({
     bcrypt.compare(password, passwordHash),
   jwtSecret = process.env.JWT_SECRET || "dev-secret-change-in-production",
   cashfreeClient = null,
+  suggestCategory = null,
 } = {}) {
   if (!pool || typeof pool.execute !== "function") {
     throw new TypeError("A MySQL promise pool is required.");
@@ -387,6 +388,103 @@ function createApp({
         );
 
         return response.status(200).json({ leaderboard });
+      } catch (error) {
+        return next(error);
+      }
+    },
+  );
+
+  const ALLOWED_CATEGORIES = [
+    "Food",
+    "Petrol",
+    "Salary",
+    "Utilities",
+    "Shopping",
+    "Other",
+  ];
+
+  function fallbackSuggestCategory(description) {
+    const text = description.toLowerCase();
+    if (/(lunch|dinner|breakfast|food|domino|pizza|coffee|tea|restaurant|snack|grocer)/.test(text)) {
+      return "Food";
+    }
+    if (/(petrol|diesel|fuel|gas|ev|charging)/.test(text)) {
+      return "Petrol";
+    }
+    if (/(salary|payroll|bonus|stipend|income)/.test(text)) {
+      return "Salary";
+    }
+    if (/(electricity|water|internet|wifi|broadband|rent|bill|recharge)/.test(text)) {
+      return "Utilities";
+    }
+    if (/(amazon|flipkart|mall|shop|clothes|shoes|shirt|electronics)/.test(text)) {
+      return "Shopping";
+    }
+    return "Other";
+  }
+
+  async function defaultSuggestCategory(description) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return fallbackSuggestCategory(description);
+    }
+
+    try {
+      const apiResponse = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: `Classify this expense description into exactly one of: ${ALLOWED_CATEGORIES.join(", ")}. Reply with only the category name.\nDescription: ${description}`,
+                  },
+                ],
+              },
+            ],
+          }),
+        },
+      );
+
+      if (!apiResponse.ok) {
+        return fallbackSuggestCategory(description);
+      }
+
+      const data = await apiResponse.json();
+      const raw =
+        data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+      const matched = ALLOWED_CATEGORIES.find(
+        (cat) => cat.toLowerCase() === raw.toLowerCase(),
+      );
+      return matched || fallbackSuggestCategory(description);
+    } catch {
+      return fallbackSuggestCategory(description);
+    }
+  }
+
+  app.post(
+    "/api/expenses/suggest-category",
+    authenticate,
+    async (request, response, next) => {
+      const description =
+        typeof request.body?.description === "string"
+          ? request.body.description.trim()
+          : "";
+
+      if (!description) {
+        return response
+          .status(400)
+          .json({ message: "Description is required." });
+      }
+
+      try {
+        const category = suggestCategory
+          ? await suggestCategory(description)
+          : await defaultSuggestCategory(description);
+        return response.status(200).json({ category });
       } catch (error) {
         return next(error);
       }
