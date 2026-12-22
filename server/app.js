@@ -199,7 +199,7 @@ function createApp({
       const lastPage = Math.max(1, Math.ceil(totalItems / limit));
 
       const [expenses] = await pool.execute(
-        "SELECT id, amount, description, category, created_at FROM expenses WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
+        "SELECT id, amount, description, category, note, created_at FROM expenses WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
         [request.user.id, limit, offset],
       );
 
@@ -227,6 +227,8 @@ function createApp({
       typeof body.description === "string" ? body.description.trim() : "";
     const category =
       typeof body.category === "string" ? body.category.trim() : "";
+    const note =
+      typeof body.note === "string" ? body.note.trim().slice(0, 255) : null;
 
     if (!Number.isFinite(amount) || amount <= 0) {
       return response
@@ -249,8 +251,8 @@ function createApp({
     try {
       const expense = await withTransaction(async (db) => {
         const [result] = await db.execute(
-          "INSERT INTO expenses (user_id, amount, description, category) VALUES (?, ?, ?, ?)",
-          [request.user.id, amount, description, category],
+          "INSERT INTO expenses (user_id, amount, description, category, note) VALUES (?, ?, ?, ?, ?)",
+          [request.user.id, amount, description, category, note || null],
         );
         await db.execute(
           "UPDATE users SET total_expenses = total_expenses + ? WHERE id = ?",
@@ -263,6 +265,7 @@ function createApp({
           amount,
           description,
           category,
+          note: note || null,
         };
       });
 

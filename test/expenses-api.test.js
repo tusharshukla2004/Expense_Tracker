@@ -48,7 +48,7 @@ test("creates a daily expense with authenticated user_id and returns 201", async
       async execute(sql, params) {
         queries.push({ sql, params });
         if (/INSERT INTO expenses/i.test(sql)) {
-          assert.deepEqual(params, [7, 250, "Petrol", "Petrol"]);
+          assert.deepEqual(params, [7, 250, "Petrol", "Petrol", null]);
           return [{ insertId: 12 }];
         }
         assert.match(sql, /UPDATE users SET total_expenses = total_expenses \+ \?/i);
@@ -81,6 +81,7 @@ test("creates a daily expense with authenticated user_id and returns 201", async
       amount: 250,
       description: "Petrol",
       category: "Petrol",
+      note: null,
     });
   });
 });
