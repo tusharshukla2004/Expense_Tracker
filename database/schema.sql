@@ -38,3 +38,12 @@ CREATE TABLE IF NOT EXISTS orders (
   UNIQUE KEY orders_order_id_unique (order_id),
   CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS ForgotPasswordRequests (
+  id CHAR(36) NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  CONSTRAINT fk_forgot_password_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);

@@ -123,7 +123,14 @@ test("returns 404 User not found when the user does not exist", async () => {
 test("sends forgot password email for a valid email address", async () => {
   let sentPayload = null;
   const app = createApp({
-    pool: { async execute() { return [[]]; } },
+    pool: {
+      async execute(sql) {
+        if (/SELECT id FROM users/i.test(sql)) {
+          return [[{ id: 7 }]];
+        }
+        return [{ affectedRows: 1 }];
+      },
+    },
     sendEmail: async (payload) => {
       sentPayload = payload;
     },
@@ -140,5 +147,50 @@ test("sends forgot password email for a valid email address", async () => {
     assert.equal(response.status, 200);
     assert.equal(body.message, "Password reset email sent.");
     assert.equal(sentPayload.to, "alex@example.com");
+    assert.match(body.resetUrl, /\/password\/resetpassword\/[0-9a-f-]+$/i);
+  });
+});
+
+test("serves reset password form for active request and updates password", async () => {
+  const queries = [];
+  const app = createApp({
+    pool: {
+      async execute(sql, params) {
+        queries.push({ sql, params });
+        if (/SELECT id FROM ForgotPasswordRequests/i.test(sql)) {
+          return [[{ id: "uuid-123" }]];
+        }
+        if (/SELECT user_id FROM ForgotPasswordRequests/i.test(sql)) {
+          return [[{ user_id: 7 }]];
+        }
+        return [{ affectedRows: 1 }];
+      },
+    },
+    hashPassword: async (pw) => `hashed:${pw}`,
+  });
+
+  await withServer(app, async (baseUrl) => {
+    const formResponse = await fetch(
+      `${baseUrl}/password/resetpassword/uuid-123`,
+    );
+    const html = await formResponse.text();
+    assert.equal(formResponse.status, 200);
+    assert.match(html, /\/password\/updatepassword\/uuid-123/);
+
+    const updateResponse = await fetch(
+      `${baseUrl}/password/updatepassword/uuid-123`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "NewStrongPassword1" }),
+      },
+    );
+    const body = await updateResponse.json();
+
+    assert.equal(updateResponse.status, 200);
+    assert.equal(body.message, "Password updated successfully.");
+    assert.ok(
+      queries.some((q) => /SET is_active = FALSE/i.test(q.sql)),
+    );
   });
 });
