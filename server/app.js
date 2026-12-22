@@ -17,6 +17,7 @@ function createApp({
   jwtSecret = process.env.JWT_SECRET || "dev-secret-change-in-production",
   cashfreeClient = null,
   suggestCategory = null,
+  sendEmail = null,
 } = {}) {
   if (!pool || typeof pool.execute !== "function") {
     throw new TypeError("A MySQL promise pool is required.");
@@ -522,6 +523,68 @@ function createApp({
       }
     },
   );
+
+  async function defaultSendEmail({ to, subject, textContent }) {
+    const apiKey = process.env.BREVO_API_KEY || process.env.SENDINBLUE_API_KEY;
+    if (!apiKey) {
+      return { queued: false, reason: "Missing BREVO_API_KEY" };
+    }
+
+    const senderEmail = process.env.SENDER_EMAIL || "noreply@daymark.app";
+    const mailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-key": apiKey,
+      },
+      body: JSON.stringify({
+        sender: { name: "Daymark Expense Tracker", email: senderEmail },
+        to: [{ email: to }],
+        subject,
+        textContent,
+      }),
+    });
+
+    if (!mailResponse.ok) {
+      throw new Error(`Mail provider responded with ${mailResponse.status}`);
+    }
+
+    return { queued: true };
+  }
+
+  app.post("/password/forgotpassword", async (request, response, next) => {
+    const email =
+      typeof request.body?.email === "string"
+        ? request.body.email.trim().toLowerCase()
+        : "";
+
+    if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+      return response
+        .status(400)
+        .json({ message: "Enter a valid email address." });
+    }
+
+    try {
+      const mailPayload = {
+        to: email,
+        subject: "Reset your Daymark password",
+        textContent:
+          "We received a request to reset your Daymark Expense Tracker password.",
+      };
+
+      if (sendEmail) {
+        await sendEmail(mailPayload);
+      } else {
+        await defaultSendEmail(mailPayload);
+      }
+
+      return response.status(200).json({
+        message: "Password reset email sent.",
+      });
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   app.use((error, request, response, next) => {
     if (response.headersSent) {

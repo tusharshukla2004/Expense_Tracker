@@ -5,6 +5,10 @@ const passwordInput = document.querySelector("#password");
 const passwordToggle = document.querySelector("#password-toggle");
 const formStatus = document.querySelector("#form-status");
 const submitButton = loginForm.querySelector('button[type="submit"]');
+const forgotPasswordToggle = document.querySelector("#forgot-password-toggle");
+const forgotPasswordForm = document.querySelector("#forgot-password-form");
+const forgotEmailInput = document.querySelector("#forgot-email");
+const forgotStatus = document.querySelector("#forgot-status");
 
 const fields = {
   email: {
@@ -115,5 +119,48 @@ loginForm.addEventListener("submit", async (event) => {
     );
   } finally {
     submitButton.disabled = false;
+  }
+});
+
+forgotPasswordToggle.addEventListener("click", () => {
+  forgotPasswordForm.hidden = !forgotPasswordForm.hidden;
+  if (!forgotPasswordForm.hidden) {
+    forgotEmailInput.focus();
+  }
+});
+
+forgotPasswordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  forgotStatus.textContent = "";
+  forgotStatus.dataset.state = "";
+
+  const email = forgotEmailInput.value.trim();
+  if (!email || !forgotEmailInput.validity.valid) {
+    forgotStatus.textContent = "Enter a valid email address.";
+    forgotStatus.dataset.state = "error";
+    forgotEmailInput.focus();
+    return;
+  }
+
+  try {
+    const response = await fetch("/password/forgotpassword", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      forgotStatus.textContent = result.message || "Unable to send reset email.";
+      forgotStatus.dataset.state = "error";
+      return;
+    }
+
+    forgotPasswordForm.reset();
+    forgotStatus.textContent = result.message || "Password reset email sent.";
+    forgotStatus.dataset.state = "success";
+  } catch {
+    forgotStatus.textContent = "Unable to connect right now.";
+    forgotStatus.dataset.state = "error";
   }
 });

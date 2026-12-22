@@ -119,3 +119,26 @@ test("returns 404 User not found when the user does not exist", async () => {
     assert.equal(body.message, "User not found");
   });
 });
+
+test("sends forgot password email for a valid email address", async () => {
+  let sentPayload = null;
+  const app = createApp({
+    pool: { async execute() { return [[]]; } },
+    sendEmail: async (payload) => {
+      sentPayload = payload;
+    },
+  });
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/password/forgotpassword`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "Alex@Example.com" }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.message, "Password reset email sent.");
+    assert.equal(sentPayload.to, "alex@example.com");
+  });
+});

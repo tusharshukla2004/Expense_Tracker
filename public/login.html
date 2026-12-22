@@ -128,6 +128,31 @@
           </form>
 
           <p class="login-prompt">
+            <button class="password-toggle" id="forgot-password-toggle" type="button">
+              Forgot password?
+            </button>
+          </p>
+
+          <form id="forgot-password-form" hidden novalidate>
+            <div class="field">
+              <label for="forgot-email">Reset email address</label>
+              <input
+                id="forgot-email"
+                name="email"
+                type="email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                required
+              />
+            </div>
+            <button class="submit-button" type="submit">
+              Send reset email
+              <span aria-hidden="true">→</span>
+            </button>
+            <p class="form-status" id="forgot-status" role="status" aria-live="polite"></p>
+          </form>
+
+          <p class="login-prompt">
             New user? <a href="./signup.html">Create an account</a>
           </p>
           <p class="implementation-note">
