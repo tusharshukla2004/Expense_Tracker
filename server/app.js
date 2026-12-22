@@ -201,6 +201,10 @@ function createApp({
         "INSERT INTO expenses (user_id, amount, description, category) VALUES (?, ?, ?, ?)",
         [request.user.id, amount, description, category],
       );
+      await pool.execute(
+        "UPDATE users SET total_expenses = total_expenses + ? WHERE id = ?",
+        [amount, request.user.id],
+      );
 
       return response.status(201).json({
         message: "Expense added successfully.",
@@ -225,14 +229,23 @@ function createApp({
     }
 
     try {
-      const [result] = await pool.execute(
-        "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+      const [existing] = await pool.execute(
+        "SELECT amount FROM expenses WHERE id = ? AND user_id = ? LIMIT 1",
         [expenseId, request.user.id],
       );
 
-      if (result.affectedRows === 0) {
+      if (existing.length === 0) {
         return response.status(404).json({ message: "Expense not found." });
       }
+
+      await pool.execute(
+        "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+        [expenseId, request.user.id],
+      );
+      await pool.execute(
+        "UPDATE users SET total_expenses = GREATEST(0, total_expenses - ?) WHERE id = ?",
+        [Number(existing[0].amount), request.user.id],
+      );
 
       return response
         .status(200)
@@ -370,11 +383,7 @@ function createApp({
         }
 
         const [leaderboard] = await pool.execute(
-          `SELECT u.id, u.name, COALESCE(SUM(e.amount), 0) AS totalExpenses
-           FROM users u
-           LEFT JOIN expenses e ON u.id = e.user_id
-           GROUP BY u.id, u.name
-           ORDER BY totalExpenses DESC`,
+          "SELECT id, name, total_expenses AS totalExpenses FROM users ORDER BY total_expenses DESC",
         );
 
         return response.status(200).json({ leaderboard });

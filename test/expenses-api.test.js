@@ -42,12 +42,18 @@ test("rejects unauthenticated requests to /api/expenses with 401", async () => {
 });
 
 test("creates a daily expense with authenticated user_id and returns 201", async () => {
+  const queries = [];
   const app = createApp({
     pool: {
       async execute(sql, params) {
-        assert.match(sql, /INSERT INTO expenses/i);
-        assert.deepEqual(params, [7, 250, "Petrol", "Petrol"]);
-        return [{ insertId: 12 }];
+        queries.push({ sql, params });
+        if (/INSERT INTO expenses/i.test(sql)) {
+          assert.deepEqual(params, [7, 250, "Petrol", "Petrol"]);
+          return [{ insertId: 12 }];
+        }
+        assert.match(sql, /UPDATE users SET total_expenses = total_expenses \+ \?/i);
+        assert.deepEqual(params, [250, 7]);
+        return [{ affectedRows: 1 }];
       },
     },
     jwtSecret: TEST_SECRET,
@@ -116,8 +122,16 @@ test("deletes an expense only when owned by the authenticated user", async () =>
   const app = createApp({
     pool: {
       async execute(sql, params) {
-        assert.match(sql, /DELETE FROM expenses WHERE id = \? AND user_id = \?/i);
-        assert.deepEqual(params, [12, 7]);
+        if (/SELECT amount FROM expenses/i.test(sql)) {
+          assert.deepEqual(params, [12, 7]);
+          return [[{ amount: "250.00" }]];
+        }
+        if (/DELETE FROM expenses/i.test(sql)) {
+          assert.deepEqual(params, [12, 7]);
+          return [{ affectedRows: 1 }];
+        }
+        assert.match(sql, /UPDATE users SET total_expenses = GREATEST/i);
+        assert.deepEqual(params, [250, 7]);
         return [{ affectedRows: 1 }];
       },
     },
