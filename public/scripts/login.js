@@ -104,7 +104,9 @@ loginForm.addEventListener("submit", async (event) => {
       return;
     }
 
+    localStorage.setItem("daymarkUser", JSON.stringify(result.user || {}));
     setFormStatus(result.message || "Logged in successfully.", "success");
+    window.location.href = "./expenses.html";
   } catch {
     setFormStatus(
       "Unable to connect right now. Please try again in a moment.",

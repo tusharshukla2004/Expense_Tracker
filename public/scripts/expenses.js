@@ -1,0 +1,167 @@
+"use strict";
+
+const storedUserRaw = localStorage.getItem("daymarkUser");
+
+if (!storedUserRaw) {
+  window.location.href = "./login.html";
+}
+
+const storedUser = storedUserRaw ? JSON.parse(storedUserRaw) : null;
+const userGreeting = document.querySelector("#user-greeting");
+const logoutButton = document.querySelector("#logout-button");
+const expenseForm = document.querySelector("#expense-form");
+const amountInput = document.querySelector("#amount");
+const descriptionInput = document.querySelector("#description");
+const categorySelect = document.querySelector("#category");
+const expenseStatus = document.querySelector("#expense-status");
+const expenseList = document.querySelector("#expense-list");
+const emptyState = document.querySelector("#empty-state");
+const totalAmountEl = document.querySelector("#total-amount");
+const submitButton = expenseForm.querySelector('button[type="submit"]');
+
+if (storedUser?.name) {
+  userGreeting.textContent = `Hi, ${storedUser.name}`;
+} else if (storedUser?.email) {
+  userGreeting.textContent = storedUser.email;
+}
+
+function setStatus(message, state = "") {
+  expenseStatus.textContent = message;
+  expenseStatus.dataset.state = state;
+}
+
+function updateTotal(expenses) {
+  const total = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  totalAmountEl.textContent = `Total: $${total.toFixed(2)}`;
+}
+
+function renderExpenses(expenses) {
+  expenseList.innerHTML = "";
+  updateTotal(expenses);
+
+  if (expenses.length === 0) {
+    emptyState.hidden = false;
+    return;
+  }
+
+  emptyState.hidden = true;
+
+  expenses.forEach((expense) => {
+    const row = document.createElement("tr");
+
+    const amountCell = document.createElement("td");
+    amountCell.textContent = `$${Number(expense.amount).toFixed(2)}`;
+
+    const descCell = document.createElement("td");
+    descCell.textContent = expense.description;
+
+    const categoryCell = document.createElement("td");
+    categoryCell.textContent = expense.category;
+
+    const actionCell = document.createElement("td");
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "delete-button";
+    deleteBtn.textContent = "Delete";
+    deleteBtn.addEventListener("click", () => handleDeleteExpense(expense.id));
+    actionCell.appendChild(deleteBtn);
+
+    row.append(amountCell, descCell, categoryCell, actionCell);
+    expenseList.appendChild(row);
+  });
+}
+
+async function fetchExpenses() {
+  try {
+    const response = await fetch("/api/expenses");
+    const result = await response.json();
+
+    if (!response.ok) {
+      setStatus(result.message || "Unable to load expenses.", "error");
+      return;
+    }
+
+    renderExpenses(result.expenses || []);
+  } catch {
+    setStatus("Unable to connect right now.", "error");
+  }
+}
+
+async function handleDeleteExpense(id) {
+  setStatus("");
+
+  try {
+    const response = await fetch(`/api/expenses/${id}`, {
+      method: "DELETE",
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      setStatus(result.message || "Unable to delete expense.", "error");
+      return;
+    }
+
+    setStatus(result.message || "Expense deleted.", "success");
+    await fetchExpenses();
+  } catch {
+    setStatus("Unable to connect right now.", "error");
+  }
+}
+
+logoutButton.addEventListener("click", () => {
+  localStorage.removeItem("daymarkUser");
+  window.location.href = "./login.html";
+});
+
+expenseForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  setStatus("");
+
+  const amount = Number(amountInput.value);
+  const description = descriptionInput.value.trim();
+  const category = categorySelect.value.trim();
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    setStatus("Enter a valid positive amount.", "error");
+    amountInput.focus();
+    return;
+  }
+
+  if (!description) {
+    setStatus("Enter an expense description.", "error");
+    descriptionInput.focus();
+    return;
+  }
+
+  if (!category) {
+    setStatus("Select a category.", "error");
+    categorySelect.focus();
+    return;
+  }
+
+  submitButton.disabled = true;
+
+  try {
+    const response = await fetch("/api/expenses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount, description, category }),
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      setStatus(result.message || "Unable to add expense.", "error");
+      return;
+    }
+
+    expenseForm.reset();
+    setStatus(result.message || "Expense added.", "success");
+    await fetchExpenses();
+  } catch {
+    setStatus("Unable to connect right now.", "error");
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+fetchExpenses();

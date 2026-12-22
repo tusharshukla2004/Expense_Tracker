@@ -123,6 +123,89 @@ function createApp({
     }
   });
 
+  app.get("/api/expenses", async (request, response, next) => {
+    try {
+      const [expenses] = await pool.execute(
+        "SELECT id, amount, description, category, created_at FROM expenses ORDER BY id DESC",
+      );
+
+      return response.status(200).json({ expenses });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  app.post("/api/expenses", async (request, response, next) => {
+    const body = request.body ?? {};
+    const amount = Number(body.amount);
+    const description =
+      typeof body.description === "string" ? body.description.trim() : "";
+    const category =
+      typeof body.category === "string" ? body.category.trim() : "";
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return response
+        .status(400)
+        .json({ message: "Amount must be a positive number." });
+    }
+
+    if (!description || description.length > 255) {
+      return response
+        .status(400)
+        .json({ message: "Description must be between 1 and 255 characters." });
+    }
+
+    if (!category || category.length > 50) {
+      return response
+        .status(400)
+        .json({ message: "Select a valid category." });
+    }
+
+    try {
+      const [result] = await pool.execute(
+        "INSERT INTO expenses (amount, description, category) VALUES (?, ?, ?)",
+        [amount, description, category],
+      );
+
+      return response.status(201).json({
+        message: "Expense added successfully.",
+        expense: {
+          id: result.insertId,
+          amount,
+          description,
+          category,
+        },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  app.delete("/api/expenses/:id", async (request, response, next) => {
+    const expenseId = Number(request.params.id);
+
+    if (!Number.isInteger(expenseId) || expenseId <= 0) {
+      return response.status(400).json({ message: "Invalid expense id." });
+    }
+
+    try {
+      const [result] = await pool.execute(
+        "DELETE FROM expenses WHERE id = ?",
+        [expenseId],
+      );
+
+      if (result.affectedRows === 0) {
+        return response.status(404).json({ message: "Expense not found." });
+      }
+
+      return response
+        .status(200)
+        .json({ message: "Expense deleted successfully." });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   app.use((error, request, response, next) => {
     if (response.headersSent) {
       return next(error);
