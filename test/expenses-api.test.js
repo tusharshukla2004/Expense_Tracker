@@ -89,8 +89,12 @@ test("lists existing expenses for the authenticated user on GET /api/expenses", 
   const app = createApp({
     pool: {
       async execute(sql, params) {
+        if (/SELECT COUNT\(\*\)/i.test(sql)) {
+          assert.deepEqual(params, [7]);
+          return [[{ total: 1 }]];
+        }
         assert.match(sql, /WHERE user_id = \?/i);
-        assert.deepEqual(params, [7]);
+        assert.deepEqual(params, [7, 10, 0]);
         return [
           [
             {
@@ -107,7 +111,7 @@ test("lists existing expenses for the authenticated user on GET /api/expenses", 
   });
 
   await withServer(app, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/expenses`, {
+    const response = await fetch(`${baseUrl}/api/expenses?page=1&limit=10`, {
       headers: { Authorization: `Bearer ${TEST_TOKEN}` },
     });
     const body = await response.json();
@@ -115,6 +119,8 @@ test("lists existing expenses for the authenticated user on GET /api/expenses", 
     assert.equal(response.status, 200);
     assert.equal(body.expenses.length, 1);
     assert.equal(body.expenses[0].description, "Petrol");
+    assert.equal(body.pagination.currentPage, 1);
+    assert.equal(body.pagination.lastPage, 1);
   });
 });
 

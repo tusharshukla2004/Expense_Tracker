@@ -18,8 +18,15 @@ const leaderboardList = document.querySelector("#leaderboard-list");
 const reportPeriodSelect = document.querySelector("#report-period");
 const downloadReportButton = document.querySelector("#download-report-button");
 const reportList = document.querySelector("#report-list");
+const paginationControls = document.querySelector("#pagination-controls");
+const prevPageButton = document.querySelector("#prev-page-button");
+const nextPageButton = document.querySelector("#next-page-button");
+const lastPageButton = document.querySelector("#last-page-button");
+const pageInfo = document.querySelector("#page-info");
 
 let cachedExpenses = [];
+let currentPage = 1;
+let lastPage = 1;
 const expenseForm = document.querySelector("#expense-form");
 const amountInput = document.querySelector("#amount");
 const descriptionInput = document.querySelector("#description");
@@ -95,9 +102,9 @@ function renderExpenses(expenses) {
   });
 }
 
-async function fetchExpenses() {
+async function fetchExpenses(page = currentPage) {
   try {
-    const response = await fetch("/api/expenses", {
+    const response = await fetch(`/api/expenses?page=${page}&limit=10`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const result = await response.json();
@@ -115,6 +122,16 @@ async function fetchExpenses() {
     }
 
     cachedExpenses = result.expenses || [];
+    const pagination = result.pagination;
+    if (pagination) {
+      currentPage = pagination.currentPage;
+      lastPage = pagination.lastPage;
+      paginationControls.hidden = pagination.totalItems === 0;
+      pageInfo.textContent = `Page ${currentPage} of ${lastPage}`;
+      prevPageButton.disabled = !pagination.hasPreviousPage;
+      nextPageButton.disabled = !pagination.hasNextPage;
+      lastPageButton.disabled = currentPage >= lastPage;
+    }
     renderExpenses(cachedExpenses);
     renderReport();
   } catch {
@@ -248,6 +265,24 @@ downloadReportButton.addEventListener("click", () => {
   link.download = `expenses-${period}-report.csv`;
   link.click();
   URL.revokeObjectURL(url);
+});
+
+prevPageButton.addEventListener("click", () => {
+  if (currentPage > 1) {
+    fetchExpenses(currentPage - 1);
+  }
+});
+
+nextPageButton.addEventListener("click", () => {
+  if (currentPage < lastPage) {
+    fetchExpenses(currentPage + 1);
+  }
+});
+
+lastPageButton.addEventListener("click", () => {
+  if (currentPage < lastPage) {
+    fetchExpenses(lastPage);
+  }
 });
 
 fetchExpenses();
@@ -515,6 +550,24 @@ downloadReportButton.addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+prevPageButton.addEventListener("click", () => {
+  if (currentPage > 1) {
+    fetchExpenses(currentPage - 1);
+  }
+});
+
+nextPageButton.addEventListener("click", () => {
+  if (currentPage < lastPage) {
+    fetchExpenses(currentPage + 1);
+  }
+});
+
+lastPageButton.addEventListener("click", () => {
+  if (currentPage < lastPage) {
+    fetchExpenses(lastPage);
+  }
+});
+
 fetchExpenses();
   } catch {
     setStatus("Unable to connect right now.", "error");
@@ -633,6 +686,24 @@ downloadReportButton.addEventListener("click", () => {
   link.download = `expenses-${period}-report.csv`;
   link.click();
   URL.revokeObjectURL(url);
+});
+
+prevPageButton.addEventListener("click", () => {
+  if (currentPage > 1) {
+    fetchExpenses(currentPage - 1);
+  }
+});
+
+nextPageButton.addEventListener("click", () => {
+  if (currentPage < lastPage) {
+    fetchExpenses(currentPage + 1);
+  }
+});
+
+lastPageButton.addEventListener("click", () => {
+  if (currentPage < lastPage) {
+    fetchExpenses(lastPage);
+  }
 });
 
 fetchExpenses();

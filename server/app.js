@@ -181,13 +181,40 @@ function createApp({
   }
 
   app.get("/api/expenses", authenticate, async (request, response, next) => {
+    const pageParam = Number(request.query.page);
+    const limitParam = Number(request.query.limit);
+    const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
+    const limit =
+      Number.isInteger(limitParam) && limitParam > 0 && limitParam <= 100
+        ? limitParam
+        : 10;
+    const offset = (page - 1) * limit;
+
     try {
-      const [expenses] = await pool.execute(
-        "SELECT id, amount, description, category, created_at FROM expenses WHERE user_id = ? ORDER BY id DESC",
+      const [countRows] = await pool.execute(
+        "SELECT COUNT(*) AS total FROM expenses WHERE user_id = ?",
         [request.user.id],
       );
+      const totalItems = Number(countRows?.[0]?.total ?? 0);
+      const lastPage = Math.max(1, Math.ceil(totalItems / limit));
 
-      return response.status(200).json({ expenses });
+      const [expenses] = await pool.execute(
+        "SELECT id, amount, description, category, created_at FROM expenses WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
+        [request.user.id, limit, offset],
+      );
+
+      return response.status(200).json({
+        expenses,
+        pagination: {
+          currentPage: page,
+          hasNextPage: page < lastPage,
+          nextPage: page + 1,
+          hasPreviousPage: page > 1,
+          previousPage: page - 1,
+          lastPage,
+          totalItems,
+        },
+      });
     } catch (error) {
       return next(error);
     }
