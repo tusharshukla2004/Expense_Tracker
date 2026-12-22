@@ -384,6 +384,16 @@ input {
   line-height: 1.5;
 }
 
+.form-status[data-state="error"] {
+  color: var(--error);
+}
+
+.submit-button:disabled {
+  cursor: wait;
+  opacity: 0.75;
+  transform: none;
+}
+
 .login-prompt {
   margin: 12px 0 0;
   color: #77827b;

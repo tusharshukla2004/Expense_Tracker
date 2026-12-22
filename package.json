@@ -1,0 +1,19 @@
+{
+  "name": "daymark-expense-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Responsive expense tracker with a Node.js and MySQL signup API",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --env-file=.env server/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.6"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "express": "^5.1.0",
+    "mysql2": "^3.14.4"
+  }
+}

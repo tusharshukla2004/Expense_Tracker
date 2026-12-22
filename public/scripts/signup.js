@@ -4,6 +4,7 @@ const signupForm = document.querySelector("#signup-form");
 const passwordInput = document.querySelector("#password");
 const passwordToggle = document.querySelector("#password-toggle");
 const formStatus = document.querySelector("#form-status");
+const submitButton = signupForm.querySelector('button[type="submit"]');
 
 const fields = {
   name: {
@@ -23,6 +24,11 @@ const fields = {
 function setFieldError(field, message) {
   field.input.setAttribute("aria-invalid", message ? "true" : "false");
   field.error.textContent = message;
+}
+
+function setFormStatus(message, state = "") {
+  formStatus.textContent = message;
+  formStatus.dataset.state = state;
 }
 
 function validateField(fieldName) {
@@ -70,13 +76,13 @@ Object.entries(fields).forEach(([fieldName, field]) => {
     if (field.input.getAttribute("aria-invalid") === "true") {
       validateField(fieldName);
     }
-    formStatus.textContent = "";
+    setFormStatus("");
   });
 });
 
-signupForm.addEventListener("submit", (event) => {
+signupForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  formStatus.textContent = "";
+  setFormStatus("");
 
   const isValid = Object.keys(fields).reduce(
     (valid, fieldName) => validateField(fieldName) && valid,
@@ -89,6 +95,41 @@ signupForm.addEventListener("submit", (event) => {
     return;
   }
 
-  formStatus.textContent =
-    "Your details look good. Account creation will be available when the backend is connected.";
+  submitButton.disabled = true;
+
+  try {
+    const response = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: fields.name.input.value.trim(),
+        email: fields.email.input.value.trim(),
+        password: passwordInput.value,
+      }),
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      setFormStatus(
+        result.message || "Unable to create your account. Please try again.",
+        "error",
+      );
+      return;
+    }
+
+    signupForm.reset();
+    Object.values(fields).forEach((field) => setFieldError(field, ""));
+    passwordInput.type = "password";
+    passwordToggle.textContent = "Show";
+    passwordToggle.setAttribute("aria-label", "Show password");
+    passwordToggle.setAttribute("aria-pressed", "false");
+    setFormStatus(result.message, "success");
+  } catch {
+    setFormStatus(
+      "Unable to connect right now. Please try again in a moment.",
+      "error",
+    );
+  } finally {
+    submitButton.disabled = false;
+  }
 });
