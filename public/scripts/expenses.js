@@ -9,8 +9,12 @@ if (!token) {
 
 const storedUser = storedUserRaw ? JSON.parse(storedUserRaw) : null;
 const userGreeting = document.querySelector("#user-greeting");
+const premiumBanner = document.querySelector("#premium-banner");
+const showLeaderboardButton = document.querySelector("#show-leaderboard-button");
 const buyPremiumButton = document.querySelector("#buy-premium-button");
 const logoutButton = document.querySelector("#logout-button");
+const leaderboardSection = document.querySelector("#leaderboard-section");
+const leaderboardList = document.querySelector("#leaderboard-list");
 const expenseForm = document.querySelector("#expense-form");
 const amountInput = document.querySelector("#amount");
 const descriptionInput = document.querySelector("#description");
@@ -26,6 +30,17 @@ if (storedUser?.name) {
 } else if (storedUser?.email) {
   userGreeting.textContent = storedUser.email;
 }
+
+function applyPremiumUI(isPremium) {
+  if (!isPremium) {
+    return;
+  }
+  premiumBanner.hidden = false;
+  showLeaderboardButton.hidden = false;
+  buyPremiumButton.hidden = true;
+}
+
+applyPremiumUI(Boolean(storedUser?.isPremium));
 
 function setStatus(message, state = "") {
   expenseStatus.textContent = message;
@@ -164,8 +179,11 @@ buyPremiumButton.addEventListener("click", async () => {
     const statusData = await statusResponse.json();
 
     if (statusResponse.ok && statusData.isPremium) {
+      const updatedUser = { ...(storedUser || {}), isPremium: true };
+      localStorage.setItem("daymarkUser", JSON.stringify(updatedUser));
+      applyPremiumUI(true);
       alert("Transaction successful");
-      setStatus("You are now a Premium member.", "success");
+      setStatus("You are a premium user now", "success");
     } else {
       alert("TRANSACTION FAILED.");
       setStatus("TRANSACTION FAILED.", "error");
@@ -175,6 +193,46 @@ buyPremiumButton.addEventListener("click", async () => {
     setStatus("TRANSACTION FAILED.", "error");
   } finally {
     buyPremiumButton.disabled = false;
+  }
+});
+
+showLeaderboardButton.addEventListener("click", async () => {
+  setStatus("");
+  showLeaderboardButton.disabled = true;
+
+  try {
+    const response = await fetch("/api/premium/showleaderboard", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      setStatus(result.message || "Unable to load leaderboard.", "error");
+      return;
+    }
+
+    leaderboardList.innerHTML = "";
+    (result.leaderboard || []).forEach((entry, index) => {
+      const row = document.createElement("tr");
+
+      const rankCell = document.createElement("td");
+      rankCell.textContent = String(index + 1);
+
+      const nameCell = document.createElement("td");
+      nameCell.textContent = entry.name;
+
+      const totalCell = document.createElement("td");
+      totalCell.textContent = `$${Number(entry.totalExpenses || 0).toFixed(2)}`;
+
+      row.append(rankCell, nameCell, totalCell);
+      leaderboardList.appendChild(row);
+    });
+
+    leaderboardSection.hidden = false;
+  } catch {
+    setStatus("Unable to connect right now.", "error");
+  } finally {
+    showLeaderboardButton.disabled = false;
   }
 });
 

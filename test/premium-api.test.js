@@ -133,3 +133,54 @@ test("updates order to FAILED when payment fails", async () => {
     assert.match(queries[0].sql, /status = 'FAILED'/i);
   });
 });
+
+test("returns 403 for leaderboard when user is not premium", async () => {
+  const app = createApp({
+    pool: {
+      async execute() {
+        return [[{ is_premium: 0 }]];
+      },
+    },
+    jwtSecret: TEST_SECRET,
+  });
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/premium/showleaderboard`, {
+      headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+    });
+
+    assert.equal(response.status, 403);
+  });
+});
+
+test("returns user leaderboard ordered by totalExpenses for premium user", async () => {
+  let callCount = 0;
+  const app = createApp({
+    pool: {
+      async execute() {
+        callCount += 1;
+        if (callCount === 1) {
+          return [[{ is_premium: 1 }]];
+        }
+        return [
+          [
+            { id: 7, name: "Alex Morgan", totalExpenses: 500 },
+            { id: 8, name: "Sam Lee", totalExpenses: 120 },
+          ],
+        ];
+      },
+    },
+    jwtSecret: TEST_SECRET,
+  });
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/premium/showleaderboard`, {
+      headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.leaderboard.length, 2);
+    assert.equal(body.leaderboard[0].name, "Alex Morgan");
+  });
+});

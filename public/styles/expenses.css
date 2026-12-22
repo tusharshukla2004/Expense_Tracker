@@ -91,6 +91,33 @@ body {
   background: #92400e;
 }
 
+.premium-badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.leaderboard-button {
+  border: 1px solid var(--accent);
+  background: #e9f5ee;
+  color: var(--accent);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.leaderboard-button:hover {
+  background: #d3ecd9;
+}
+
+.leaderboard-card {
+  margin-top: 24px;
+}
+
 .expenses-main {
   display: grid;
   grid-template-columns: minmax(280px, 360px) 1fr;

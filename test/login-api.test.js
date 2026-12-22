@@ -55,6 +55,7 @@ test("logs in an existing user when the password matches", async () => {
       id: 7,
       name: "Alex Morgan",
       email: "alex@example.com",
+      isPremium: false,
     });
   });
 });

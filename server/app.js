@@ -103,7 +103,7 @@ function createApp({
 
     try {
       const [users] = await pool.execute(
-        "SELECT id, name, email, password_hash FROM users WHERE email = ? LIMIT 1",
+        "SELECT id, name, email, password_hash, is_premium FROM users WHERE email = ? LIMIT 1",
         [email],
       );
 
@@ -118,8 +118,9 @@ function createApp({
         return response.status(401).json({ message: "User not authorized" });
       }
 
+      const isPremium = Boolean(user.is_premium);
       const token = jwt.sign(
-        { userId: user.id, email: user.email },
+        { userId: user.id, email: user.email, isPremium },
         jwtSecret,
         { expiresIn: "7d" },
       );
@@ -127,7 +128,7 @@ function createApp({
       return response.status(200).json({
         message: "User login successful",
         token,
-        user: { id: user.id, name: user.name, email: user.email },
+        user: { id: user.id, name: user.name, email: user.email, isPremium },
       });
     } catch (error) {
       return next(error);
@@ -346,6 +347,37 @@ function createApp({
           message: "TRANSACTION FAILED.",
           isPremium: false,
         });
+      } catch (error) {
+        return next(error);
+      }
+    },
+  );
+
+  app.get(
+    "/api/premium/showleaderboard",
+    authenticate,
+    async (request, response, next) => {
+      try {
+        const [users] = await pool.execute(
+          "SELECT is_premium FROM users WHERE id = ? LIMIT 1",
+          [request.user.id],
+        );
+
+        if (users.length === 0 || !users[0].is_premium) {
+          return response
+            .status(403)
+            .json({ message: "Premium membership required." });
+        }
+
+        const [leaderboard] = await pool.execute(
+          `SELECT u.id, u.name, COALESCE(SUM(e.amount), 0) AS totalExpenses
+           FROM users u
+           LEFT JOIN expenses e ON u.id = e.user_id
+           GROUP BY u.id, u.name
+           ORDER BY totalExpenses DESC`,
+        );
+
+        return response.status(200).json({ leaderboard });
       } catch (error) {
         return next(error);
       }

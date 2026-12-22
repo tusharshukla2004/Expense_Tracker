@@ -32,6 +32,12 @@
 
         <div class="topbar-actions">
           <span class="user-greeting" id="user-greeting"></span>
+          <span class="premium-badge" id="premium-banner" hidden>
+            You are a premium user now
+          </span>
+          <button class="leaderboard-button" id="show-leaderboard-button" type="button" hidden>
+            Show Leaderboard
+          </button>
           <button class="premium-button" id="buy-premium-button" type="button">
             Buy Premium Membership
           </button>
@@ -120,6 +126,27 @@
           </div>
         </section>
       </main>
+
+      <section class="card leaderboard-card" id="leaderboard-section" aria-labelledby="leaderboard-title" hidden>
+        <div class="list-header">
+          <div>
+            <p class="kicker">PREMIUM</p>
+            <h2 id="leaderboard-title">User Leaderboard</h2>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="expense-table" aria-label="User leaderboard">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Name</th>
+                <th>Total Expenses</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-list"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </body>
 </html>
