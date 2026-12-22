@@ -130,6 +130,43 @@
         </section>
       </main>
 
+      <section class="card leaderboard-card" id="report-section" aria-labelledby="report-title">
+        <div class="list-header">
+          <div>
+            <p class="kicker">REPORTS</p>
+            <h2 id="report-title">Expense &amp; Income Report</h2>
+          </div>
+          <div class="topbar-actions">
+            <select id="report-period" aria-label="Report period">
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly" selected>Monthly</option>
+            </select>
+            <button
+              class="premium-button"
+              id="download-report-button"
+              type="button"
+              disabled
+            >
+              Download Report
+            </button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="expense-table" aria-label="Expense report">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody id="report-list"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="card leaderboard-card" id="leaderboard-section" aria-labelledby="leaderboard-title" hidden>
         <div class="list-header">
           <div>

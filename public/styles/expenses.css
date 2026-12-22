@@ -91,6 +91,11 @@ body {
   background: #92400e;
 }
 
+.premium-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .premium-badge {
   padding: 6px 12px;
   border-radius: 999px;

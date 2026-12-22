@@ -15,6 +15,11 @@ const buyPremiumButton = document.querySelector("#buy-premium-button");
 const logoutButton = document.querySelector("#logout-button");
 const leaderboardSection = document.querySelector("#leaderboard-section");
 const leaderboardList = document.querySelector("#leaderboard-list");
+const reportPeriodSelect = document.querySelector("#report-period");
+const downloadReportButton = document.querySelector("#download-report-button");
+const reportList = document.querySelector("#report-list");
+
+let cachedExpenses = [];
 const expenseForm = document.querySelector("#expense-form");
 const amountInput = document.querySelector("#amount");
 const descriptionInput = document.querySelector("#description");
@@ -33,6 +38,7 @@ if (storedUser?.name) {
 }
 
 function applyPremiumUI(isPremium) {
+  downloadReportButton.disabled = !isPremium;
   if (!isPremium) {
     return;
   }
@@ -108,7 +114,9 @@ async function fetchExpenses() {
       return;
     }
 
-    renderExpenses(result.expenses || []);
+    cachedExpenses = result.expenses || [];
+    renderExpenses(cachedExpenses);
+    renderReport();
   } catch {
     setStatus("Unable to connect right now.", "error");
   }
@@ -166,6 +174,80 @@ descriptionInput.addEventListener("blur", () => {
   if (descriptionInput.value.trim() && !categorySelect.value) {
     suggestExpenseCategory();
   }
+});
+
+function filterExpensesByPeriod(expenses, period) {
+  const now = new Date();
+  return expenses.filter((expense) => {
+    if (!expense.created_at) {
+      return true;
+    }
+    const created = new Date(expense.created_at);
+    const diffDays = (now - created) / (1000 * 60 * 60 * 24);
+    if (period === "daily") {
+      return created.toDateString() === now.toDateString();
+    }
+    if (period === "weekly") {
+      return diffDays <= 7;
+    }
+    return (
+      created.getMonth() === now.getMonth() &&
+      created.getFullYear() === now.getFullYear()
+    );
+  });
+}
+
+function renderReport() {
+  const period = reportPeriodSelect.value;
+  const filtered = filterExpensesByPeriod(cachedExpenses, period);
+  reportList.innerHTML = "";
+
+  filtered.forEach((expense) => {
+    const row = document.createElement("tr");
+    const dateCell = document.createElement("td");
+    dateCell.textContent = expense.created_at
+      ? new Date(expense.created_at).toLocaleDateString()
+      : new Date().toLocaleDateString();
+
+    const descCell = document.createElement("td");
+    descCell.textContent = expense.description;
+
+    const categoryCell = document.createElement("td");
+    categoryCell.textContent = expense.category;
+
+    const amountCell = document.createElement("td");
+    amountCell.textContent = `$${Number(expense.amount).toFixed(2)}`;
+
+    row.append(dateCell, descCell, categoryCell, amountCell);
+    reportList.appendChild(row);
+  });
+}
+
+reportPeriodSelect.addEventListener("change", renderReport);
+
+downloadReportButton.addEventListener("click", () => {
+  if (downloadReportButton.disabled) {
+    return;
+  }
+  const period = reportPeriodSelect.value;
+  const filtered = filterExpensesByPeriod(cachedExpenses, period);
+  const rows = [
+    ["Date", "Description", "Category", "Amount"],
+    ...filtered.map((e) => [
+      e.created_at ? new Date(e.created_at).toISOString() : "",
+      `"${String(e.description).replace(/"/g, '""')}"`,
+      e.category,
+      Number(e.amount).toFixed(2),
+    ]),
+  ];
+  const csv = rows.map((r) => r.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `expenses-${period}-report.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 });
 
 fetchExpenses();
@@ -359,6 +441,80 @@ descriptionInput.addEventListener("blur", () => {
   }
 });
 
+function filterExpensesByPeriod(expenses, period) {
+  const now = new Date();
+  return expenses.filter((expense) => {
+    if (!expense.created_at) {
+      return true;
+    }
+    const created = new Date(expense.created_at);
+    const diffDays = (now - created) / (1000 * 60 * 60 * 24);
+    if (period === "daily") {
+      return created.toDateString() === now.toDateString();
+    }
+    if (period === "weekly") {
+      return diffDays <= 7;
+    }
+    return (
+      created.getMonth() === now.getMonth() &&
+      created.getFullYear() === now.getFullYear()
+    );
+  });
+}
+
+function renderReport() {
+  const period = reportPeriodSelect.value;
+  const filtered = filterExpensesByPeriod(cachedExpenses, period);
+  reportList.innerHTML = "";
+
+  filtered.forEach((expense) => {
+    const row = document.createElement("tr");
+    const dateCell = document.createElement("td");
+    dateCell.textContent = expense.created_at
+      ? new Date(expense.created_at).toLocaleDateString()
+      : new Date().toLocaleDateString();
+
+    const descCell = document.createElement("td");
+    descCell.textContent = expense.description;
+
+    const categoryCell = document.createElement("td");
+    categoryCell.textContent = expense.category;
+
+    const amountCell = document.createElement("td");
+    amountCell.textContent = `$${Number(expense.amount).toFixed(2)}`;
+
+    row.append(dateCell, descCell, categoryCell, amountCell);
+    reportList.appendChild(row);
+  });
+}
+
+reportPeriodSelect.addEventListener("change", renderReport);
+
+downloadReportButton.addEventListener("click", () => {
+  if (downloadReportButton.disabled) {
+    return;
+  }
+  const period = reportPeriodSelect.value;
+  const filtered = filterExpensesByPeriod(cachedExpenses, period);
+  const rows = [
+    ["Date", "Description", "Category", "Amount"],
+    ...filtered.map((e) => [
+      e.created_at ? new Date(e.created_at).toISOString() : "",
+      `"${String(e.description).replace(/"/g, '""')}"`,
+      e.category,
+      Number(e.amount).toFixed(2),
+    ]),
+  ];
+  const csv = rows.map((r) => r.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `expenses-${period}-report.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+});
+
 fetchExpenses();
   } catch {
     setStatus("Unable to connect right now.", "error");
@@ -403,6 +559,80 @@ descriptionInput.addEventListener("blur", () => {
   if (descriptionInput.value.trim() && !categorySelect.value) {
     suggestExpenseCategory();
   }
+});
+
+function filterExpensesByPeriod(expenses, period) {
+  const now = new Date();
+  return expenses.filter((expense) => {
+    if (!expense.created_at) {
+      return true;
+    }
+    const created = new Date(expense.created_at);
+    const diffDays = (now - created) / (1000 * 60 * 60 * 24);
+    if (period === "daily") {
+      return created.toDateString() === now.toDateString();
+    }
+    if (period === "weekly") {
+      return diffDays <= 7;
+    }
+    return (
+      created.getMonth() === now.getMonth() &&
+      created.getFullYear() === now.getFullYear()
+    );
+  });
+}
+
+function renderReport() {
+  const period = reportPeriodSelect.value;
+  const filtered = filterExpensesByPeriod(cachedExpenses, period);
+  reportList.innerHTML = "";
+
+  filtered.forEach((expense) => {
+    const row = document.createElement("tr");
+    const dateCell = document.createElement("td");
+    dateCell.textContent = expense.created_at
+      ? new Date(expense.created_at).toLocaleDateString()
+      : new Date().toLocaleDateString();
+
+    const descCell = document.createElement("td");
+    descCell.textContent = expense.description;
+
+    const categoryCell = document.createElement("td");
+    categoryCell.textContent = expense.category;
+
+    const amountCell = document.createElement("td");
+    amountCell.textContent = `$${Number(expense.amount).toFixed(2)}`;
+
+    row.append(dateCell, descCell, categoryCell, amountCell);
+    reportList.appendChild(row);
+  });
+}
+
+reportPeriodSelect.addEventListener("change", renderReport);
+
+downloadReportButton.addEventListener("click", () => {
+  if (downloadReportButton.disabled) {
+    return;
+  }
+  const period = reportPeriodSelect.value;
+  const filtered = filterExpensesByPeriod(cachedExpenses, period);
+  const rows = [
+    ["Date", "Description", "Category", "Amount"],
+    ...filtered.map((e) => [
+      e.created_at ? new Date(e.created_at).toISOString() : "",
+      `"${String(e.description).replace(/"/g, '""')}"`,
+      e.category,
+      Number(e.amount).toFixed(2),
+    ]),
+  ];
+  const csv = rows.map((r) => r.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `expenses-${period}-report.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 });
 
 fetchExpenses();
