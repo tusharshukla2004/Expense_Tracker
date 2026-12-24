@@ -21,9 +21,14 @@ function createPurchaseController({ pool, withTransaction, cashfreeClient }) {
   }
 
   function hasCashfreeCredentials() {
+    const appId = (process.env.CASHFREE_APP_ID || "").trim();
+    const secret = (process.env.CASHFREE_SECRET_KEY || "").trim();
     return Boolean(
       cashfreeClient ||
-        (process.env.CASHFREE_APP_ID && process.env.CASHFREE_SECRET_KEY),
+        (appId &&
+          secret &&
+          !appId.startsWith("your-") &&
+          !secret.startsWith("your-")),
     );
   }
 
