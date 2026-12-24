@@ -46,7 +46,12 @@ async function defaultSuggestCategory(description) {
   return matched || "Other";
 }
 
-function createExpenseController({ pool, withTransaction, suggestCategory }) {
+function createExpenseController({
+  pool,
+  withTransaction,
+  suggestCategory,
+  uploadToS3,
+}) {
   async function listExpenses(request, response, next) {
     const pageParam = Number(request.query.page);
     const limitParam = Number(request.query.limit);
@@ -208,7 +213,63 @@ function createExpenseController({ pool, withTransaction, suggestCategory }) {
     }
   }
 
-  return { listExpenses, createExpense, deleteExpense, suggestExpenseCategory };
+  async function downloadExpenses(request, response, next) {
+    try {
+      const [users] = await pool.execute(
+        "SELECT is_premium FROM users WHERE id = ? LIMIT 1",
+        [request.user.id],
+      );
+
+      if (users.length === 0 || !users[0].is_premium) {
+        return response.status(401).json({ message: "Unauthorized" });
+      }
+
+      const [expenses] = await pool.execute(
+        "SELECT id, amount, description, category, note, created_at FROM expenses WHERE user_id = ? ORDER BY id DESC",
+        [request.user.id],
+      );
+
+      const fileName = `Expense_${request.user.id}_${Date.now()}.json`;
+      const payload = JSON.stringify(expenses, null, 2);
+
+      let fileUrl;
+      if (uploadToS3) {
+        fileUrl = await uploadToS3(fileName, payload);
+      } else {
+        fileUrl = `https://${process.env.AWS_S3_BUCKET || "daymark-expenses"}.s3.amazonaws.com/${fileName}`;
+      }
+
+      await pool.execute(
+        "INSERT INTO DownloadedFiles (user_id, file_url) VALUES (?, ?)",
+        [request.user.id, fileUrl],
+      );
+
+      return response.status(200).json({ fileUrl, success: true });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async function listDownloadedFiles(request, response, next) {
+    try {
+      const [files] = await pool.execute(
+        "SELECT id, file_url AS fileUrl, created_at AS createdAt FROM DownloadedFiles WHERE user_id = ? ORDER BY id DESC",
+        [request.user.id],
+      );
+      return response.status(200).json({ files });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  return {
+    listExpenses,
+    createExpense,
+    deleteExpense,
+    suggestExpenseCategory,
+    downloadExpenses,
+    listDownloadedFiles,
+  };
 }
 
 module.exports = { createExpenseController };

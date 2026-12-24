@@ -30,6 +30,7 @@ function createApp({
   cashfreeClient = null,
   suggestCategory = null,
   sendEmail = null,
+  uploadToS3 = null,
 } = {}) {
   if (!pool || typeof pool.execute !== "function") {
     throw new TypeError("A MySQL promise pool is required.");
@@ -61,6 +62,7 @@ function createApp({
     pool,
     withTransaction,
     suggestCategory,
+    uploadToS3,
   });
   const purchaseController = createPurchaseController({
     pool,

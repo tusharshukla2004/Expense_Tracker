@@ -208,3 +208,52 @@ test("uses a database transaction and rolls back on failure", async () => {
     assert.deepEqual(events, ["begin", "rollback", "release"]);
   });
 });
+
+test("returns 401 on GET /api/expenses/download for non-premium user", async () => {
+  const app = createApp({
+    pool: {
+      async execute() {
+        return [[{ is_premium: 0 }]];
+      },
+    },
+    jwtSecret: TEST_SECRET,
+  });
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/expenses/download`, {
+      headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+    });
+    assert.equal(response.status, 401);
+  });
+});
+
+test("returns S3 fileUrl on GET /api/expenses/download for premium user", async () => {
+  let callCount = 0;
+  const app = createApp({
+    pool: {
+      async execute() {
+        callCount += 1;
+        if (callCount === 1) {
+          return [[{ is_premium: 1 }]];
+        }
+        if (callCount === 2) {
+          return [[{ id: 1, amount: 100, description: "Lunch", category: "Food" }]];
+        }
+        return [{ insertId: 1 }];
+      },
+    },
+    jwtSecret: TEST_SECRET,
+    uploadToS3: async (fileName) => `https://s3.example.com/${fileName}`,
+  });
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/expenses/download`, {
+      headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.match(body.fileUrl, /^https:\/\/s3\.example\.com\/Expense_7_/);
+  });
+});

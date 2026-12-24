@@ -249,10 +249,23 @@ function renderReport() {
 
 reportPeriodSelect.addEventListener("change", renderReport);
 
-downloadReportButton.addEventListener("click", () => {
+downloadReportButton.addEventListener("click", async () => {
   if (downloadReportButton.disabled) {
     return;
   }
+
+  try {
+    const response = await fetch("/api/expenses/download", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json();
+    if (response.ok && result.fileUrl) {
+      setStatus(`Report URL: ${result.fileUrl}`, "success");
+    }
+  } catch {
+    // Fallback to local CSV download below
+  }
+
   const period = reportPeriodSelect.value;
   const filtered = filterExpensesByPeriod(cachedExpenses, period);
   const rows = [
@@ -544,10 +557,23 @@ function renderReport() {
 
 reportPeriodSelect.addEventListener("change", renderReport);
 
-downloadReportButton.addEventListener("click", () => {
+downloadReportButton.addEventListener("click", async () => {
   if (downloadReportButton.disabled) {
     return;
   }
+
+  try {
+    const response = await fetch("/api/expenses/download", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json();
+    if (response.ok && result.fileUrl) {
+      setStatus(`Report URL: ${result.fileUrl}`, "success");
+    }
+  } catch {
+    // Fallback to local CSV download below
+  }
+
   const period = reportPeriodSelect.value;
   const filtered = filterExpensesByPeriod(cachedExpenses, period);
   const rows = [
@@ -688,10 +714,23 @@ function renderReport() {
 
 reportPeriodSelect.addEventListener("change", renderReport);
 
-downloadReportButton.addEventListener("click", () => {
+downloadReportButton.addEventListener("click", async () => {
   if (downloadReportButton.disabled) {
     return;
   }
+
+  try {
+    const response = await fetch("/api/expenses/download", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json();
+    if (response.ok && result.fileUrl) {
+      setStatus(`Report URL: ${result.fileUrl}`, "success");
+    }
+  } catch {
+    // Fallback to local CSV download below
+  }
+
   const period = reportPeriodSelect.value;
   const filtered = filterExpensesByPeriod(cachedExpenses, period);
   const rows = [
