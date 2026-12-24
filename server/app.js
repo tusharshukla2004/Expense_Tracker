@@ -90,6 +90,7 @@ function createApp({
     console.error(
       "API request failed.",
       error.code || error.name || "UnknownError",
+      error.message || "",
     );
     return response
       .status(500)
