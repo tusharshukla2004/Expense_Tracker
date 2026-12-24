@@ -326,16 +326,18 @@ buyPremiumButton.addEventListener("click", async () => {
       return;
     }
 
-    if (typeof Cashfree !== "function") {
-      alert("Cashfree SDK failed to load.");
-      return;
-    }
+    if (!orderData.demoMode) {
+      if (typeof Cashfree !== "function") {
+        alert("Cashfree SDK failed to load.");
+        return;
+      }
 
-    const cashfree = Cashfree({ mode: "sandbox" });
-    await cashfree.checkout({
-      paymentSessionId: orderData.paymentSessionId,
-      redirectTarget: "_modal",
-    });
+      const cashfree = Cashfree({ mode: "sandbox" });
+      await cashfree.checkout({
+        paymentSessionId: orderData.paymentSessionId,
+        redirectTarget: "_modal",
+      });
+    }
 
     const statusResponse = await fetch("/api/purchase/updatetransactionstatus", {
       method: "POST",

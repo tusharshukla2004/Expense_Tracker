@@ -20,9 +20,28 @@ function createPurchaseController({ pool, withTransaction, cashfreeClient }) {
     );
   }
 
+  function hasCashfreeCredentials() {
+    return Boolean(
+      cashfreeClient ||
+        (process.env.CASHFREE_APP_ID && process.env.CASHFREE_SECRET_KEY),
+    );
+  }
+
   async function createPremiumOrder(request, response, next) {
     try {
       const orderId = `order_${request.user.id}_${Date.now()}`;
+
+      if (!hasCashfreeCredentials()) {
+        const paymentSessionId = `demo_session_${orderId}`;
+        await pool.execute(
+          "INSERT INTO orders (user_id, order_id, payment_session_id, status) VALUES (?, ?, ?, 'PENDING')",
+          [request.user.id, orderId, paymentSessionId],
+        );
+        return response
+          .status(201)
+          .json({ orderId, paymentSessionId, demoMode: true });
+      }
+
       const cashfree = getCashfree();
       const orderResponse = await cashfree.PGCreateOrder({
         order_id: orderId,
@@ -65,14 +84,20 @@ function createPurchaseController({ pool, withTransaction, cashfreeClient }) {
     }
 
     try {
-      const cashfree = getCashfree();
-      const paymentsResponse = await cashfree.PGOrderFetchPayments(orderId);
-      const payments = Array.isArray(paymentsResponse?.data)
-        ? paymentsResponse.data
-        : [];
-      const isSuccessful = payments.some(
-        (payment) => payment.payment_status === "SUCCESS",
-      );
+      let isSuccessful = false;
+
+      if (!hasCashfreeCredentials()) {
+        isSuccessful = true;
+      } else {
+        const cashfree = getCashfree();
+        const paymentsResponse = await cashfree.PGOrderFetchPayments(orderId);
+        const payments = Array.isArray(paymentsResponse?.data)
+          ? paymentsResponse.data
+          : [];
+        isSuccessful = payments.some(
+          (payment) => payment.payment_status === "SUCCESS",
+        );
+      }
 
       if (isSuccessful) {
         await withTransaction(async (db) => {
