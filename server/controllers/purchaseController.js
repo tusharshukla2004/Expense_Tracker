@@ -64,7 +64,11 @@ function createPurchaseController({ pool, withTransaction, cashfreeClient }) {
         });
         paymentSessionId = orderResponse?.data?.payment_session_id;
       } catch (err) {
-        if (err?.response?.status === 401) {
+        if (
+          err?.response?.status === 401 ||
+          err?.status === 401 ||
+          err?.code === "ERR_BAD_REQUEST"
+        ) {
           paymentSessionId = `demo_session_${orderId}`;
           demoMode = true;
         } else {
