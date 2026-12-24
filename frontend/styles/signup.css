@@ -524,3 +524,27 @@ input {
     transition-duration: 0.01ms !important;
   }
 }
+
+.forgot-link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #126640;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.forgot-link:hover {
+  color: #0d4f31;
+}
+
+#forgot-password-form {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #dce4e0;
+  border-radius: 12px;
+  background: #f8fbf9;
+}
