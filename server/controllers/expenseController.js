@@ -9,65 +9,41 @@ const ALLOWED_CATEGORIES = [
   "Other",
 ];
 
-function fallbackSuggestCategory(description) {
-  const text = description.toLowerCase();
-  if (/(lunch|dinner|breakfast|food|domino|pizza|coffee|tea|restaurant|snack|grocer)/.test(text)) {
-    return "Food";
-  }
-  if (/(petrol|diesel|fuel|gas|ev|charging)/.test(text)) {
-    return "Petrol";
-  }
-  if (/(salary|payroll|bonus|stipend|income)/.test(text)) {
-    return "Salary";
-  }
-  if (/(electricity|water|internet|wifi|broadband|rent|bill|recharge)/.test(text)) {
-    return "Utilities";
-  }
-  if (/(amazon|flipkart|mall|shop|clothes|shoes|shirt|electronics)/.test(text)) {
-    return "Shopping";
-  }
-  return "Other";
-}
-
 async function defaultSuggestCategory(description) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return fallbackSuggestCategory(description);
+    throw new Error("GEMINI_API_KEY is not configured.");
   }
 
-  try {
-    const apiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: `Classify this expense description into exactly one of: ${ALLOWED_CATEGORIES.join(", ")}. Reply with only the category name.\nDescription: ${description}`,
-                },
-              ],
-            },
-          ],
-        }),
-      },
-    );
+  const apiResponse = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                text: `Classify this expense description into exactly one of: ${ALLOWED_CATEGORIES.join(", ")}. Reply with only the category name.\nDescription: ${description}`,
+              },
+            ],
+          },
+        ],
+      }),
+    },
+  );
 
-    if (!apiResponse.ok) {
-      return fallbackSuggestCategory(description);
-    }
-
-    const data = await apiResponse.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-    const matched = ALLOWED_CATEGORIES.find(
-      (cat) => cat.toLowerCase() === raw.toLowerCase(),
-    );
-    return matched || fallbackSuggestCategory(description);
-  } catch {
-    return fallbackSuggestCategory(description);
+  if (!apiResponse.ok) {
+    throw new Error(`Gemini API failed with status ${apiResponse.status}`);
   }
+
+  const data = await apiResponse.json();
+  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+  const matched = ALLOWED_CATEGORIES.find(
+    (cat) => cat.toLowerCase() === raw.toLowerCase(),
+  );
+  return matched || "Other";
 }
 
 function createExpenseController({ pool, withTransaction, suggestCategory }) {

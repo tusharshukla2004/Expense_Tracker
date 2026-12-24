@@ -25,26 +25,33 @@ async function withServer(app, run) {
   }
 }
 
-test("suggests Food for Lunch at Domino's using fallback AI classifier", async () => {
+test("returns 500 when GEMINI_API_KEY is missing and no custom suggestCategory is provided", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+
   const app = createApp({
     pool: { async execute() { return [[]]; } },
     jwtSecret: TEST_SECRET,
   });
 
-  await withServer(app, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/expenses/suggest-category`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${TEST_TOKEN}`,
-      },
-      body: JSON.stringify({ description: "Lunch at Domino's" }),
-    });
-    const body = await response.json();
+  try {
+    await withServer(app, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/expenses/suggest-category`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${TEST_TOKEN}`,
+        },
+        body: JSON.stringify({ description: "Lunch at Domino's" }),
+      });
 
-    assert.equal(response.status, 200);
-    assert.equal(body.category, "Food");
-  });
+      assert.equal(response.status, 500);
+    });
+  } finally {
+    if (prevKey !== undefined) {
+      process.env.GEMINI_API_KEY = prevKey;
+    }
+  }
 });
 
 test("uses injected AI suggestCategory when provided", async () => {
