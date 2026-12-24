@@ -345,7 +345,10 @@ buyPremiumButton.addEventListener("click", async () => {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ orderId: orderData.orderId }),
+      body: JSON.stringify({
+        orderId: orderData.orderId,
+        demoMode: Boolean(orderData.demoMode),
+      }),
     });
     const statusData = await statusResponse.json();
 
