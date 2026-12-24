@@ -40,8 +40,8 @@ async function defaultSuggestCategory(description) {
 
   const data = await apiResponse.json();
   const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-  const matched = ALLOWED_CATEGORIES.find(
-    (cat) => cat.toLowerCase() === raw.toLowerCase(),
+  const matched = ALLOWED_CATEGORIES.find((cat) =>
+    raw.toLowerCase().includes(cat.toLowerCase()),
   );
   return matched || "Other";
 }
