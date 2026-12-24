@@ -1,8 +1,10 @@
 "use strict";
 
+const fs = require("node:fs");
 const path = require("node:path");
 const bcrypt = require("bcryptjs");
 const express = require("express");
+const morgan = require("morgan");
 
 const { createAuthMiddleware } = require("./middleware/auth");
 const { createTransactionHelper } = require("./utils/transaction");
@@ -33,8 +35,15 @@ function createApp({
     throw new TypeError("A MySQL promise pool is required.");
   }
 
+  const accessLogStream = fs.createWriteStream(
+    path.join(__dirname, "..", "access.log"),
+    { flags: "a" },
+  );
+  const errorLogPath = path.join(__dirname, "..", "error.log");
+
   const app = express();
   app.disable("x-powered-by");
+  app.use(morgan("combined", { stream: accessLogStream }));
   app.use(express.json({ limit: "10kb" }));
   app.use(express.urlencoded({ extended: false }));
   app.use(express.static(path.join(__dirname, "..", "frontend")));
@@ -78,13 +87,19 @@ function createApp({
     }
 
     if (error.type === "entity.parse.failed") {
-      return response
+      const logLine = `[${new Date().toISOString()}] ${request.method} ${request.originalUrl} ${error.code || error.name || "UnknownError"}: ${error.message || ""}\n`;
+    fs.appendFile(errorLogPath, logLine, () => {});
+
+    return response
         .status(400)
         .json({ message: "Request body must be valid JSON." });
     }
 
     if (error.type === "entity.too.large") {
-      return response.status(413).json({ message: "Request body is too large." });
+      const logLine = `[${new Date().toISOString()}] ${request.method} ${request.originalUrl} ${error.code || error.name || "UnknownError"}: ${error.message || ""}\n`;
+    fs.appendFile(errorLogPath, logLine, () => {});
+
+    return response.status(413).json({ message: "Request body is too large." });
     }
 
     console.error(
@@ -92,6 +107,9 @@ function createApp({
       error.code || error.name || "UnknownError",
       error.message || "",
     );
+    const logLine = `[${new Date().toISOString()}] ${request.method} ${request.originalUrl} ${error.code || error.name || "UnknownError"}: ${error.message || ""}\n`;
+    fs.appendFile(errorLogPath, logLine, () => {});
+
     return response
       .status(500)
       .json({ message: "Unable to process request right now." });
