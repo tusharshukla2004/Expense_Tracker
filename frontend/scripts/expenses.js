@@ -403,6 +403,7 @@ showLeaderboardButton.addEventListener("click", async () => {
     });
 
     leaderboardSection.hidden = false;
+    leaderboardSection.scrollIntoView({ behavior: "smooth" });
   } catch {
     setStatus("Unable to connect right now.", "error");
   } finally {
