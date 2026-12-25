@@ -95,7 +95,7 @@ test("lists existing expenses for the authenticated user on GET /api/expenses", 
           return [[{ total: 1 }]];
         }
         assert.match(sql, /WHERE user_id = \?/i);
-        assert.deepEqual(params, [7, 10, 0]);
+        assert.deepEqual(params, [7]);
         return [
           [
             {

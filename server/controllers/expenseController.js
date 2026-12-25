@@ -71,8 +71,8 @@ function createExpenseController({
       const lastPage = Math.max(1, Math.ceil(totalItems / limit));
 
       const [expenses] = await pool.execute(
-        "SELECT id, amount, description, category, note, created_at FROM expenses WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
-        [request.user.id, limit, offset],
+        `SELECT id, amount, description, category, note, created_at FROM expenses WHERE user_id = ? ORDER BY id DESC LIMIT ${limit} OFFSET ${offset}`,
+        [request.user.id],
       );
 
       return response.status(200).json({
