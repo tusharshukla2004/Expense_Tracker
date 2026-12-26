@@ -31,6 +31,7 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
   charset: "utf8mb4",
+  allowPublicKeyRetrieval: true,
   ssl: isLocalDb ? undefined : { minVersion: "TLSv1.2" },
   waitForConnections: true,
   connectionLimit: 10,
